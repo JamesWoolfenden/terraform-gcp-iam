@@ -8,64 +8,63 @@ variable "project" {
   }
 }
 
-
 variable "browsers" {
-  type        = list(any)
+  type        = set(string)
   description = "List of users for the roles/browser binding"
 
   validation {
-    condition     = alltrue([for m in var.browsers : can(regex("^(user|group|serviceAccount|domain):", m))])
-    error_message = "Each member must be prefixed with user:, group:, serviceAccount: or domain:."
+    condition     = alltrue([for m in var.browsers : can(regex("^(user|group|serviceAccount|domain|principal|principalSet):", m))])
+    error_message = "Each member must be prefixed with user:, group:, serviceAccount:, domain:, principal: or principalSet:."
   }
 }
 
 variable "viewers" {
-  type        = list(any)
+  type        = set(string)
   description = "List of users for the roles/viewer binding"
 
   validation {
-    condition     = alltrue([for m in var.viewers : can(regex("^(user|group|serviceAccount|domain):", m))])
-    error_message = "Each member must be prefixed with user:, group:, serviceAccount: or domain:."
+    condition     = alltrue([for m in var.viewers : can(regex("^(user|group|serviceAccount|domain|principal|principalSet):", m))])
+    error_message = "Each member must be prefixed with user:, group:, serviceAccount:, domain:, principal: or principalSet:."
   }
 }
 
 variable "storageadmins" {
-  type        = list(any)
+  type        = set(string)
   description = "List of users for the roles/storage.admin binding"
 
   validation {
-    condition     = alltrue([for m in var.storageadmins : can(regex("^(user|group|serviceAccount|domain):", m))])
-    error_message = "Each member must be prefixed with user:, group:, serviceAccount: or domain:."
+    condition     = alltrue([for m in var.storageadmins : can(regex("^(user|group|serviceAccount|principal|principalSet):", m))])
+    error_message = "Each member must be prefixed with user:, group:, serviceAccount:, principal: or principalSet: (domain: is not allowed for privileged roles)."
   }
 }
 
 variable "oslogins" {
-  type        = list(any)
+  type        = set(string)
   description = "List of users for the roles/compute.osLogin binding"
 
   validation {
-    condition     = alltrue([for m in var.oslogins : can(regex("^(user|group|serviceAccount|domain):", m))])
-    error_message = "Each member must be prefixed with user:, group:, serviceAccount: or domain:."
+    condition     = alltrue([for m in var.oslogins : can(regex("^(user|group|serviceAccount|principal|principalSet):", m))])
+    error_message = "Each member must be prefixed with user:, group:, serviceAccount:, principal: or principalSet: (domain: is not allowed for privileged roles)."
   }
 }
 
 variable "osadminlogins" {
-  type        = list(any)
+  type        = set(string)
   description = "List of users for the roles/compute.osAdminLogin binding"
 
   validation {
-    condition     = alltrue([for m in var.osadminlogins : can(regex("^(user|group|serviceAccount|domain):", m))])
-    error_message = "Each member must be prefixed with user:, group:, serviceAccount: or domain:."
+    condition     = alltrue([for m in var.osadminlogins : can(regex("^(user|group|serviceAccount|principal|principalSet):", m))])
+    error_message = "Each member must be prefixed with user:, group:, serviceAccount:, principal: or principalSet: (domain: is not allowed for privileged roles)."
   }
 }
 
 variable "service_account_users" {
-  type        = list(any)
+  type        = set(string)
   description = "List of users for the roles/iam.serviceAccountUser binding"
 
   validation {
-    condition     = alltrue([for m in var.service_account_users : can(regex("^(user|group|serviceAccount|domain):", m))])
-    error_message = "Each member must be prefixed with user:, group:, serviceAccount: or domain:."
+    condition     = alltrue([for m in var.service_account_users : can(regex("^(user|group|serviceAccount|principal|principalSet):", m))])
+    error_message = "Each member must be prefixed with user:, group:, serviceAccount:, principal: or principalSet: (domain: is not allowed for privileged roles)."
   }
 }
 
@@ -76,5 +75,19 @@ variable "service_account_account_id" {
   validation {
     condition     = can(regex("^[a-z][a-z0-9-]{5,29}$", var.service_account_account_id))
     error_message = "service_account_account_id must be 6-30 characters, lowercase letters, digits and hyphens, starting with a letter."
+  }
+}
+
+variable "osadminlogin_condition" {
+  type = object({
+    title       = string
+    description = optional(string)
+    expression  = string
+  })
+  description = "IAM condition scoping the roles/compute.osAdminLogin grant"
+
+  validation {
+    condition     = length(var.osadminlogin_condition.title) > 0 && length(var.osadminlogin_condition.expression) > 0
+    error_message = "osadminlogin_condition must include a non-empty title and expression."
   }
 }

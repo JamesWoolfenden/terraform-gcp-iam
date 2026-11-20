@@ -3,6 +3,7 @@ module "iam" {
   source                     = "../../"
   oslogins                   = var.oslogins
   osadminlogins              = var.osadminlogins
+  osadminlogin_condition     = var.osadminlogin_condition
   service_account_users      = var.service_account_users
   project                    = var.project
   browsers                   = var.browsers

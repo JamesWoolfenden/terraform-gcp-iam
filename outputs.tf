@@ -1,17 +1,16 @@
-
-output "included_permissions" {
-  value       = data.google_iam_role.roleinfo.included_permissions
-  description = "Include permissions"
+output "service_account_email" {
+  value       = google_service_account.service_account_users.email
+  description = "Email of the service account that roles/iam.serviceAccountUser is scoped to"
 }
 
-output "stage" {
-  value       = data.google_iam_role.roleinfo.stage
-  description = "Stage of the role"
+output "service_account_name" {
+  value       = google_service_account.service_account_users.name
+  description = "Fully qualified name (projects/{project}/serviceAccounts/{email}) of the service account"
 }
 
-output "title" {
-  value       = data.google_iam_role.roleinfo.title
-  description = "Role Title"
+output "service_account_unique_id" {
+  value       = google_service_account.service_account_users.unique_id
+  description = "Numeric unique ID of the service account"
 }
 
 output "break_glass_private_key" {

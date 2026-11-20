@@ -24,40 +24,40 @@ No modules.
 
 | Name | Type |
 | ---- | ---- |
-| [google_project_iam_binding.browser](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/project_iam_binding) | resource |
-| [google_project_iam_binding.compute_os_admin_login](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/project_iam_binding) | resource |
-| [google_project_iam_binding.compute_os_login](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/project_iam_binding) | resource |
-| [google_project_iam_binding.storage_admin](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/project_iam_binding) | resource |
-| [google_project_iam_binding.viewer](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/project_iam_binding) | resource |
+| [google_project_iam_member.browser](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/project_iam_member) | resource |
+| [google_project_iam_member.compute_os_admin_login](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/project_iam_member) | resource |
+| [google_project_iam_member.compute_os_login](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/project_iam_member) | resource |
+| [google_project_iam_member.storage_admin](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/project_iam_member) | resource |
+| [google_project_iam_member.viewer](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/project_iam_member) | resource |
 | [google_service_account.service_account_users](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/service_account) | resource |
 | [google_service_account_iam_binding.service_account_users](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/service_account_iam_binding) | resource |
 | [google_service_account_key.break_glass](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/service_account_key) | resource |
-| [google_iam_role.roleinfo](https://registry.terraform.io/providers/hashicorp/google/latest/docs/data-sources/iam_role) | data source |
 
 ## Inputs
 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
-| <a name="input_browsers"></a> [browsers](#input\_browsers) | List of users for this role | `list(any)` | n/a | yes |
+| <a name="input_break_glass_key_keepers"></a> [break\_glass\_key\_keepers](#input\_break\_glass\_key\_keepers) | Arbitrary values that mint a new break-glass key when changed (e.g. the id of a time\_rotating resource). Only used when enable\_break\_glass\_access is true | `map(string)` | `{}` | no |
+| <a name="input_browsers"></a> [browsers](#input\_browsers) | Members granted roles/browser | `set(string)` | `[]` | no |
 | <a name="input_enable_break_glass_access"></a> [enable\_break\_glass\_access](#input\_enable\_break\_glass\_access) | Whether to mint a user-managed service account key. Leave false unless a system genuinely cannot use Workload Identity Federation, the key lands in Terraform state | `bool` | `false` | no |
-| <a name="input_osadminlogin_condition"></a> [osadminlogin\_condition](#input\_osadminlogin\_condition) | Optional IAM condition scoping the roles/compute.osAdminLogin grant, e.g. to specific instances via a CEL expression on resource.name. Leave null (default) to grant project-wide. | <pre>object({<br/>    title       = string<br/>    description = optional(string)<br/>    expression  = string<br/>  })</pre> | `null` | no |
-| <a name="input_osadminlogins"></a> [osadminlogins](#input\_osadminlogins) | List of users for this role | `list(any)` | n/a | yes |
+| <a name="input_osadminlogin_condition"></a> [osadminlogin\_condition](#input\_osadminlogin\_condition) | IAM condition scoping the roles/compute.osAdminLogin grant, e.g. to specific instances via a CEL expression on resource.name. Required whenever osadminlogins is non-empty. | <pre>object({<br/>    title       = string<br/>    description = optional(string)<br/>    expression  = string<br/>  })</pre> | `null` | no |
+| <a name="input_osadminlogins"></a> [osadminlogins](#input\_osadminlogins) | Members granted roles/compute.osAdminLogin; requires osadminlogin\_condition when non-empty | `set(string)` | `[]` | no |
 | <a name="input_oslogin_condition"></a> [oslogin\_condition](#input\_oslogin\_condition) | Optional IAM condition scoping the roles/compute.osLogin grant, e.g. to specific instances via a CEL expression on resource.name. Leave null (default) to grant project-wide. | <pre>object({<br/>    title       = string<br/>    description = optional(string)<br/>    expression  = string<br/>  })</pre> | `null` | no |
-| <a name="input_oslogins"></a> [oslogins](#input\_oslogins) | List of users for this role | `list(any)` | n/a | yes |
+| <a name="input_oslogins"></a> [oslogins](#input\_oslogins) | Members granted roles/compute.osLogin | `set(string)` | `[]` | no |
 | <a name="input_project"></a> [project](#input\_project) | The GCP project to run against | `string` | n/a | yes |
 | <a name="input_service_account_account_id"></a> [service\_account\_account\_id](#input\_service\_account\_account\_id) | account\_id (the local part of the email, e.g. "ci-runner") for the service account that roles/iam.serviceAccountUser is scoped to | `string` | n/a | yes |
-| <a name="input_service_account_users"></a> [service\_account\_users](#input\_service\_account\_users) | List of users for this role | `list(any)` | n/a | yes |
-| <a name="input_storageadmins"></a> [storageadmins](#input\_storageadmins) | List of users for this role | `list(any)` | n/a | yes |
-| <a name="input_viewers"></a> [viewers](#input\_viewers) | List of users for this role | `list(any)` | n/a | yes |
+| <a name="input_service_account_users"></a> [service\_account\_users](#input\_service\_account\_users) | Members granted roles/iam.serviceAccountUser on the module's service account | `set(string)` | n/a | yes |
+| <a name="input_storageadmins"></a> [storageadmins](#input\_storageadmins) | Members granted roles/storage.admin | `set(string)` | `[]` | no |
+| <a name="input_viewers"></a> [viewers](#input\_viewers) | Members granted roles/viewer | `set(string)` | `[]` | no |
 
 ## Outputs
 
 | Name | Description |
 | ---- | ----------- |
 | <a name="output_break_glass_private_key"></a> [break\_glass\_private\_key](#output\_break\_glass\_private\_key) | Base64 encoded private key of the break-glass service account key, null when var.enable\_break\_glass\_access is false |
-| <a name="output_included_permissions"></a> [included\_permissions](#output\_included\_permissions) | Include permissions |
-| <a name="output_stage"></a> [stage](#output\_stage) | Stage of the role |
-| <a name="output_title"></a> [title](#output\_title) | Role Title |
+| <a name="output_service_account_email"></a> [service\_account\_email](#output\_service\_account\_email) | Email of the service account that roles/iam.serviceAccountUser is scoped to |
+| <a name="output_service_account_name"></a> [service\_account\_name](#output\_service\_account\_name) | Fully qualified name (projects/{project}/serviceAccounts/{email}) of the service account |
+| <a name="output_service_account_unique_id"></a> [service\_account\_unique\_id](#output\_service\_account\_unique\_id) | Numeric unique ID of the service account |
 <!-- END OF PRE-COMMIT-TERRAFORM DOCS HOOK -->
 
 ## Role and Permissions

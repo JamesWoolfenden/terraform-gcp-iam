@@ -9,43 +9,46 @@ variable "project" {
 }
 
 variable "browsers" {
-  type        = list(any)
-  description = "List of users for this role"
+  type        = set(string)
+  description = "Members granted roles/browser"
+  default     = []
 
   validation {
-    condition     = alltrue([for m in var.browsers : can(regex("^(user|group|serviceAccount|domain):", m))])
-    error_message = "Each member must be prefixed with user:, group:, serviceAccount: or domain:."
+    condition     = alltrue([for m in var.browsers : can(regex("^(user|group|serviceAccount|domain|principal|principalSet):", m))])
+    error_message = "Each member must be prefixed with user:, group:, serviceAccount:, domain:, principal: or principalSet:."
   }
 }
 
 variable "viewers" {
-  type        = list(any)
-  description = "List of users for this role"
+  type        = set(string)
+  description = "Members granted roles/viewer"
+  default     = []
 
   validation {
-    condition     = alltrue([for m in var.viewers : can(regex("^(user|group|serviceAccount|domain):", m))])
-    error_message = "Each member must be prefixed with user:, group:, serviceAccount: or domain:."
+    condition     = alltrue([for m in var.viewers : can(regex("^(user|group|serviceAccount|domain|principal|principalSet):", m))])
+    error_message = "Each member must be prefixed with user:, group:, serviceAccount:, domain:, principal: or principalSet:."
   }
 }
 
 variable "storageadmins" {
-  type        = list(any)
-  description = "List of users for this role"
+  type        = set(string)
+  description = "Members granted roles/storage.admin"
+  default     = []
 
   validation {
-    condition     = alltrue([for m in var.storageadmins : can(regex("^(user|group|serviceAccount|domain):", m))])
-    error_message = "Each member must be prefixed with user:, group:, serviceAccount: or domain:."
+    condition     = alltrue([for m in var.storageadmins : can(regex("^(user|group|serviceAccount|principal|principalSet):", m))])
+    error_message = "Each member must be prefixed with user:, group:, serviceAccount:, principal: or principalSet: (domain: is not allowed for roles/storage.admin)."
   }
 }
 
 variable "oslogins" {
-  type = list(any)
-
-  description = "List of users for this role"
+  type        = set(string)
+  description = "Members granted roles/compute.osLogin"
+  default     = []
 
   validation {
-    condition     = alltrue([for m in var.oslogins : can(regex("^(user|group|serviceAccount|domain):", m))])
-    error_message = "Each member must be prefixed with user:, group:, serviceAccount: or domain:."
+    condition     = alltrue([for m in var.oslogins : can(regex("^(user|group|serviceAccount|principal|principalSet):", m))])
+    error_message = "Each member must be prefixed with user:, group:, serviceAccount:, principal: or principalSet: (domain: is not allowed for roles/compute.osLogin)."
   }
 }
 
@@ -65,13 +68,13 @@ variable "oslogin_condition" {
 }
 
 variable "osadminlogins" {
-  type = list(any)
-
-  description = "List of users for this role"
+  type        = set(string)
+  description = "Members granted roles/compute.osAdminLogin; requires osadminlogin_condition when non-empty"
+  default     = []
 
   validation {
-    condition     = alltrue([for m in var.osadminlogins : can(regex("^(user|group|serviceAccount|domain):", m))])
-    error_message = "Each member must be prefixed with user:, group:, serviceAccount: or domain:."
+    condition     = alltrue([for m in var.osadminlogins : can(regex("^(user|group|serviceAccount|principal|principalSet):", m))])
+    error_message = "Each member must be prefixed with user:, group:, serviceAccount:, principal: or principalSet: (domain: is not allowed for roles/compute.osAdminLogin)."
   }
 }
 
@@ -82,22 +85,21 @@ variable "osadminlogin_condition" {
     expression  = string
   })
   default     = null
-  description = "Optional IAM condition scoping the roles/compute.osAdminLogin grant, e.g. to specific instances via a CEL expression on resource.name. Leave null (default) to grant project-wide."
+  description = "IAM condition scoping the roles/compute.osAdminLogin grant, e.g. to specific instances via a CEL expression on resource.name. Required whenever osadminlogins is non-empty."
 
   validation {
-    condition     = var.osadminlogin_condition == null || (length(var.osadminlogin_condition.title) > 0 && length(var.osadminlogin_condition.expression) > 0)
-    error_message = "osadminlogin_condition, when set, must include a non-empty title and expression."
+    condition     = var.osadminlogin_condition == null ? length(var.osadminlogins) == 0 : (length(var.osadminlogin_condition.title) > 0 && length(var.osadminlogin_condition.expression) > 0)
+    error_message = "osadminlogin_condition is required (with a non-empty title and expression) whenever osadminlogins is non-empty: roles/compute.osAdminLogin is root-equivalent on every OS Login VM it covers."
   }
 }
 
 variable "service_account_users" {
-  type = list(any)
-
-  description = "List of users for this role"
+  type        = set(string)
+  description = "Members granted roles/iam.serviceAccountUser on the module's service account"
 
   validation {
-    condition     = alltrue([for m in var.service_account_users : can(regex("^(user|group|serviceAccount|domain):", m))])
-    error_message = "Each member must be prefixed with user:, group:, serviceAccount: or domain:."
+    condition     = alltrue([for m in var.service_account_users : can(regex("^(user|group|serviceAccount|principal|principalSet):", m))])
+    error_message = "Each member must be prefixed with user:, group:, serviceAccount:, principal: or principalSet: (domain: is not allowed for roles/iam.serviceAccountUser on the module's service account)."
   }
 }
 
@@ -115,4 +117,15 @@ variable "enable_break_glass_access" {
   type        = bool
   description = "Whether to mint a user-managed service account key. Leave false unless a system genuinely cannot use Workload Identity Federation, the key lands in Terraform state"
   default     = false
+}
+
+variable "break_glass_key_keepers" {
+  type        = map(string)
+  description = "Arbitrary values that mint a new break-glass key when changed (e.g. the id of a time_rotating resource). Only used when enable_break_glass_access is true"
+  default     = {}
+
+  validation {
+    condition     = alltrue([for v in values(var.break_glass_key_keepers) : length(v) > 0])
+    error_message = "break_glass_key_keepers values must not be empty strings."
+  }
 }
