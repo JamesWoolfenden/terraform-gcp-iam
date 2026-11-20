@@ -1,0 +1,17 @@
+id: LOCAL_GCP_001
+name: Prefer non-authoritative google_project_iam_member over google_project_iam_binding
+principle: reliability
+severity: LOW
+rationale: |
+  google_project_iam_binding is authoritative for its role across the project.
+  On apply it removes any principal holding that role that the resource does not
+  list, including grants made elsewhere and Google-managed service agents, and two
+  stacks binding the same role overwrite each other on every apply.
+message: |
+  google_project_iam_binding manages a project role authoritatively.
+remediation: |
+  Use google_project_iam_member (for_each over the members) instead, so only the
+  listed principals are added and other holders of the role are left alone.
+resources:
+  google_project_iam_binding:
+    deprecated: true

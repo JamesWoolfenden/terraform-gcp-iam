@@ -1,0 +1,28 @@
+id: LOCAL_GCP_002
+name: Project-level OS Login roles must not be granted to a whole domain
+principle: identity-and-access
+severity: HIGH
+rationale: |
+  A domain: member grants the role to every account in the domain. For
+  roles/compute.osAdminLogin and roles/compute.osLogin that means SSH (and for
+  osAdminLogin, sudo) on every OS Login instance in the project for the whole
+  organisation.
+message: |
+  roles/compute.osAdminLogin or roles/compute.osLogin is granted to a domain: principal.
+remediation: |
+  Grant OS Login roles to specific users, groups or service accounts instead of domain:.
+resources:
+  google_project_iam_member:
+    all:
+      - if_equals:
+          path: role
+          value: roles/compute.osAdminLogin
+          then:
+            path: member
+            not_matches: "^domain:"
+      - if_equals:
+          path: role
+          value: roles/compute.osLogin
+          then:
+            path: member
+            not_matches: "^domain:"

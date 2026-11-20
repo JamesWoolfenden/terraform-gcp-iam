@@ -1,4 +1,5 @@
 {
+  "category": "all",
   "findings": [
     {
       "confidence": "medium",
@@ -19,12 +20,13 @@
       "severity": "HIGH",
       "status": "fixed",
       "suppression_reason": null,
-      "title": "Project-wide compute.osAdminLogin / compute.osLogin grants have no IAM Condition scoping"
+      "title": "Project-wide compute.osAdminLogin / compute.osLogin grants have no IAM Condition scoping",
+      "unresolved_since": null
     },
     {
       "confidence": "high",
       "explanation": "This repo suppresses 5 deterministic findings across its files. Three carry an explicit reason after the policy ID (provider.google.tf: HLD_GCP_059 'per-repo WIF SA with attribute_condition scoping...'; google_project_iam_binding.viewer.tf: HLD_GCP_044 'roles/viewer is intentional here'; module.iam.tf: HLD_TF_026 'examples intentionally use ../../...'). Two do not: `# holden:ignore:HLD_GCP_204` in google_project_iam_binding.storageadmin.tf:1 (a HIGH-severity 'high-risk cross-service admin role at project level' check) and `# holden:ignore:HLD_TF_004` in example/examplea/terraform.tf:1 (a HIGH-severity 'remote backend must be configured' check). A rules engine can only verify the suppression syntax is well-formed; it can't tell that the repo's own established convention is to document *why*, and that these two break that pattern. Without a reason, a future reviewer (or the original author in six months) can't tell whether these were deliberate, forgotten placeholders, or copy-paste leftovers.",
-      "file": "google_project_iam_binding.storageadmin.tf",
+      "file": "google_project_iam_binding.storage_admin.tf",
       "first_seen": "2026-07-31",
       "fixable": false,
       "fixed_note": "Added reasons to both suppression comments per user-confirmed rationale: HLD_GCP_204 \u2014 'storage.admin is the intended scope for this binding \u2014 module callers control membership via var.storageadmins'; HLD_TF_004 \u2014 'example module has no state of its own, backend intentionally omitted'. Verified via holden rescan: same 2 pre-existing HLD_CI_017 findings, both suppressions still hold.",
@@ -36,11 +38,12 @@
         "example/examplea/terraform.tf"
       ],
       "remediation": "Add a reason to each suppression matching the repo's existing convention, e.g. `# holden:ignore:HLD_GCP_204: storage.admin is the intended scope for this binding \u2014 module callers control membership via var.storageadmins` and `# holden:ignore:HLD_TF_004: example module has no state of its own, backend intentionally omitted`. Use the actual reasoning behind each decision rather than these placeholders.",
-      "resource": "google_project_iam_binding.storageadmin",
+      "resource": "google_project_iam_binding.storage_admin",
       "severity": "MEDIUM",
       "status": "fixed",
       "suppression_reason": null,
-      "title": "Two of five `holden:ignore` suppressions in this repo carry no justification, unlike the others"
+      "title": "Two of five `holden:ignore` suppressions in this repo carry no justification, unlike the others",
+      "unresolved_since": null
     },
     {
       "confidence": "medium",
@@ -63,19 +66,207 @@
       "severity": "LOW",
       "status": "suppressed",
       "suppression_reason": "User decision: 5 is a stable, small set of roles; separate files are easier to scan/grep/git-blame individually. Also, the per-role IAM condition variables (osadminlogin_condition/oslogin_condition) added for HOLDEN_AI_001 don't generalize cleanly into a single for_each map \u2014 each role would need its own optional condition, which is awkward as a map value. Accepted as-is.",
-      "title": "Five near-identical single-role `google_project_iam_binding` blocks could collapse into one `for_each`"
+      "title": "Five near-identical single-role `google_project_iam_binding` blocks could collapse into one `for_each`",
+      "unresolved_since": null
+    },
+    {
+      "confidence": "high",
+      "explanation": "Every member variable uses the same validation regex `^(user|group|serviceAccount|domain):`, so `domain:example.com` is accepted for roles/compute.osAdminLogin (root on every OS Login VM in the project), roles/compute.osLogin, roles/storage.admin and roles/iam.serviceAccountUser. A single domain: entry gives every account in the Workspace/Cloud Identity domain those privileges. holden's public-principal checks (HLD_GCP_018/078) only look for allUsers/allAuthenticatedUsers, and HLD_GCP_272 only for gmail users, so a domain-wide grant of a privileged role passes deterministically.",
+      "file": "variables.tf",
+      "first_seen": "2026-11-20",
+      "fixable": false,
+      "id": "HOLDEN_AI_004",
+      "last_seen": "2026-11-20",
+      "line": 72,
+      "principle": "identity-and-access",
+      "related_resources": [
+        "variable.oslogins",
+        "variable.storageadmins",
+        "variable.service_account_users",
+        "google_project_iam_binding.compute_os_admin_login",
+        "google_project_iam_binding.storage_admin",
+        "google_service_account_iam_binding.service_account_users"
+      ],
+      "remediation": "Keep domain: for the read-only roles (browser, viewer) but reject it for osadminlogins, oslogins, storageadmins and service_account_users via their validation blocks.",
+      "resource": "variable.osadminlogins",
+      "severity": "HIGH",
+      "status": "open",
+      "suppression_reason": null,
+      "title": "Privileged member lists accept `domain:` principals, granting a whole Workspace domain sudo/storage-admin/actAs",
+      "unresolved_since": "2026-11-20"
+    },
+    {
+      "confidence": "high",
+      "explanation": "google_project_iam_binding is authoritative for its role across the whole project: on apply it removes any principal granted roles/browser, roles/viewer, roles/storage.admin, roles/compute.osLogin or roles/compute.osAdminLogin outside this module (console grants, other stacks, Google-managed agents), and two stacks binding the same role fight each other forever. Passing an empty list removes the role from everyone. For a reusable module that cannot know what else manages the project this is an apply-time footgun; reliability is a best fit (it breaks other workloads' access rather than exposing anything). No holden rule flags authoritative project bindings (HLD_GCP_379 covers only google_project_iam_policy).",
+      "file": "google_project_iam_binding.browser.tf",
+      "first_seen": "2026-11-20",
+      "fixable": false,
+      "id": "HOLDEN_AI_005",
+      "last_seen": "2026-11-20",
+      "line": 1,
+      "principle": "reliability",
+      "related_resources": [
+        "google_project_iam_binding.viewer",
+        "google_project_iam_binding.storage_admin",
+        "google_project_iam_binding.compute_os_login",
+        "google_project_iam_binding.compute_os_admin_login"
+      ],
+      "remediation": "Replace each binding with a non-authoritative `google_project_iam_member` using `for_each = var.<list>`, and add `removed { lifecycle { destroy = false } }` blocks for the old binding addresses so the migration forgets rather than destroys the existing grants.",
+      "resource": "google_project_iam_binding.browser",
+      "severity": "MEDIUM",
+      "status": "open",
+      "suppression_reason": null,
+      "title": "Authoritative project-level `google_project_iam_binding` strips every holder of the role that this module does not list",
+      "unresolved_since": "2026-11-20"
+    },
+    {
+      "confidence": "high",
+      "explanation": "HOLDEN_AI_001 added an optional osadminlogin_condition (default null), rendered through `dynamic \"condition\"` with `for_each = []` when unset. holden treats the dynamic block as present, so HLD_GCP_449 PASSes even though the default (and example/examplea, which never sets the condition) grants root-equivalent OS Login to every VM in the project. The scoping exists but is opt-in, and the deterministic check that should catch the unscoped default is blind to it.",
+      "file": "google_project_iam_binding.compute_os_admin_login.tf",
+      "first_seen": "2026-11-20",
+      "fixable": false,
+      "id": "HOLDEN_AI_006",
+      "last_seen": "2026-11-20",
+      "line": 1,
+      "principle": "identity-and-access",
+      "related_resources": [
+        "variable.osadminlogin_condition",
+        "example/examplea/module.iam.tf"
+      ],
+      "remediation": "Require osadminlogin_condition whenever osadminlogins is non-empty (cross-variable validation), and have example/examplea pass a scoped condition.",
+      "resource": "google_project_iam_binding.compute_os_admin_login",
+      "severity": "MEDIUM",
+      "status": "open",
+      "supersedes": "HLD_GCP_449",
+      "suppression_reason": null,
+      "title": "HLD_GCP_449 passes on an unscoped project-wide roles/compute.osAdminLogin grant because the condition is a `dynamic` block",
+      "unresolved_since": "2026-11-20"
+    },
+    {
+      "confidence": "high",
+      "explanation": "The policy suggested in the July review was installed locally under the ID HLD_GCP_449, and that policy has since shipped as a built-in. A local policy with a built-in HLD_ ID silently replaces the built-in, so this repo keeps evaluating the July copy and will never pick up upstream fixes to HLD_GCP_449.",
+      "file": ".holden/policies/hld-gcp-449-oslogin-project-grant-requires-condition.yaml",
+      "first_seen": "2026-11-20",
+      "fixable": false,
+      "id": "HOLDEN_AI_007",
+      "last_seen": "2026-11-20",
+      "line": 1,
+      "principle": "governance",
+      "related_resources": [],
+      "remediation": "Delete the local copy (and the now-empty `.holden/policies` entry in .holden.yaml) so the built-in is used.",
+      "resource": "HLD_GCP_449",
+      "severity": "LOW",
+      "status": "open",
+      "suppression_reason": null,
+      "title": "Local policy file reuses built-in ID HLD_GCP_449 and shadows the upstream policy",
+      "unresolved_since": "2026-11-20"
+    },
+    {
+      "confidence": "high",
+      "explanation": "data.google_iam_role.roleinfo reads roles/compute.viewer, a role the module never grants, and three of its four outputs just echo that role's metadata. Meanwhile google_service_account.service_account_users, the one resource callers actually need to reference (to grant it roles or hand it to a workload), has no output at all. The data source also costs an extra API call and iam.roles.get permission on every plan.",
+      "file": "data.role.tf",
+      "first_seen": "2026-11-20",
+      "fixable": false,
+      "id": "HOLDEN_AI_008",
+      "last_seen": "2026-11-20",
+      "line": 1,
+      "principle": "maintainability",
+      "related_resources": [
+        "output.included_permissions",
+        "output.stage",
+        "output.title",
+        "google_service_account.service_account_users"
+      ],
+      "remediation": "Remove the data source and its three outputs; output the service account email, name and unique_id instead.",
+      "resource": "data.google_iam_role.roleinfo",
+      "severity": "LOW",
+      "status": "open",
+      "suppression_reason": null,
+      "title": "Module looks up an unrelated hardcoded role (roles/compute.viewer) and never outputs the service account it creates",
+      "unresolved_since": "2026-11-20"
+    },
+    {
+      "confidence": "high",
+      "explanation": "All six member lists are typed list(any) although only strings are meaningful, and the shared validation regex rejects principal:// and principalSet:// (Workload Identity Federation) members that GCP IAM accepts. Duplicate members in a list also have no meaning for IAM.",
+      "file": "variables.tf",
+      "first_seen": "2026-11-20",
+      "fixable": false,
+      "id": "HOLDEN_AI_009",
+      "last_seen": "2026-11-20",
+      "line": 11,
+      "principle": "maintainability",
+      "related_resources": [
+        "variable.viewers",
+        "variable.storageadmins",
+        "variable.oslogins",
+        "variable.osadminlogins",
+        "variable.service_account_users"
+      ],
+      "remediation": "Type them as set(string) (also what a for_each over members needs) and allow principal:/principalSet: in the read-only role validations.",
+      "resource": "variable.browsers",
+      "severity": "INFO",
+      "status": "open",
+      "suppression_reason": null,
+      "title": "Member variables are `list(any)` and their validation rejects valid principal types",
+      "unresolved_since": "2026-11-20"
+    },
+    {
+      "confidence": "high",
+      "explanation": "google_project_iam_binding.service_account_users.tf contains a google_service_account_iam_binding, and google_service_account.serviceAccountUsers.tf still carries the pre-snake_case label for a resource now named service_account_users. Readers grepping by file name land on the wrong resource type.",
+      "file": "google_project_iam_binding.service_account_users.tf",
+      "first_seen": "2026-11-20",
+      "fixable": false,
+      "id": "HOLDEN_AI_010",
+      "last_seen": "2026-11-20",
+      "line": 1,
+      "principle": "maintainability",
+      "related_resources": [
+        "google_service_account.service_account_users"
+      ],
+      "remediation": "Rename to google_service_account_iam_binding.service_account_users.tf and google_service_account.service_account_users.tf.",
+      "resource": "google_service_account_iam_binding.service_account_users",
+      "severity": "INFO",
+      "status": "open",
+      "suppression_reason": null,
+      "title": "Two file names do not match the `<type>.<name>.tf` convention of the module",
+      "unresolved_since": "2026-11-20"
+    },
+    {
+      "confidence": "medium",
+      "explanation": "When enable_break_glass_access is true the module mints a user-managed key that lives in state and is never replaced: google_service_account_key has no keepers set, so the only way to rotate is to toggle the flag or taint the resource. HLD_GCP_058 is suppressed here with a reason, so nothing else watches the key's lifetime. Confidence medium: rotation may be handled outside Terraform.",
+      "file": "google_service_account_key.break_glass.tf",
+      "first_seen": "2026-11-20",
+      "fixable": false,
+      "id": "HOLDEN_AI_011",
+      "last_seen": "2026-11-20",
+      "line": 4,
+      "principle": "key-management",
+      "related_resources": [],
+      "remediation": "Expose an optional keepers map (e.g. fed from a time_rotating resource in the caller) so a value change mints a new key.",
+      "resource": "google_service_account_key.break_glass",
+      "severity": "LOW",
+      "status": "open",
+      "suppression_reason": null,
+      "title": "Break-glass service account key has no rotation hook",
+      "unresolved_since": "2026-11-20"
     }
   ],
-  "scan_date": "2026-07-31T00:00:00Z",
+  "scan_date": "2026-11-20T00:00:00Z",
   "scan_path": ".",
   "suggested_policies": [
     {
-      "rationale": "Project-level IAM bindings for roles/compute.osAdminLogin and roles/compute.osLogin grant OS-Login SSH access (osAdminLogin includes sudo/root-equivalent privileges) to every Compute Engine instance in the project that has OS Login enabled, not a scoped subset. Neither of holden's existing project-level-role checks (HLD_GCP_204 high-risk cross-service admin roles, HLD_GCP_044 primitive roles) covers these two roles. An IAM Condition scoping the binding to specific instances/tags is the standard mitigation and is directly checkable: does the binding have a `condition` block at all.",
-      "status": "merged_to_fork_pending_upstream_pr",
-      "upstream_branch": "JamesWoolfenden/holden@main (commit 4831918)",
-      "upstream_pr_note": "paloaltonetworks/holden API access is blocked by org SAML SSO enforcement on this token; user will open the PR from JamesWoolfenden/holden main to paloaltonetworks/holden main manually on a connected machine.",
-      "upstream_pr_url": null,
-      "yaml": "id: HLD_GCP_449\nname: Project-level compute OS Login admin/login roles should be scoped with an IAM condition\nprinciple: identity-and-access\nseverity: HIGH\nrationale: |\n  Granting roles/compute.osAdminLogin or roles/compute.osLogin in a project-level\n  IAM binding or member gives every listed principal SSH access to every Compute\n  Engine instance in the project that has OS Login enabled, not just an intended\n  subset. For roles/compute.osAdminLogin this includes sudo/root-equivalent\n  privileges. Without an IAM Condition scoping the grant to specific instances or\n  resource tags, the blast radius of a compromised or over-broadly-populated\n  principal spans the entire compute fleet rather than the instances that\n  actually need it.\nremediation: |\n  Add a `condition` block to the grant, scoping it to specific instances or tags,\n  or restructure the grant so it only targets the intended instances.\nresources:\n  google_project_iam_binding:\n    all:\n      - if_equals:\n          path: role\n          value: roles/compute.osAdminLogin\n          then:\n            path: condition\n            not_null: true\n      - if_equals:\n          path: role\n          value: roles/compute.osLogin\n          then:\n            path: condition\n            not_null: true\n  google_project_iam_member:\n    all:\n      - if_equals:\n          path: role\n          value: roles/compute.osAdminLogin\n          then:\n            path: condition\n            not_null: true\n      - if_equals:\n          path: role\n          value: roles/compute.osLogin\n          then:\n            path: condition\n            not_null: true\n"
+      "first_seen": "2026-11-20",
+      "last_seen": "2026-11-20",
+      "rationale": "google_project_iam_binding is authoritative for its role across the whole project: it removes every holder of that role not listed in the resource, including grants made by other stacks, by hand, or for Google-managed service agents. holden already flags the fully authoritative google_project_iam_policy (HLD_GCP_379) but not the per-role binding, which is far more common in modules and causes the same class of silent access removal.",
+      "status": "installed",
+      "yaml": "id: LOCAL_GCP_001\nname: Prefer non-authoritative google_project_iam_member over google_project_iam_binding\nprinciple: reliability\nseverity: LOW\nrationale: |\n  google_project_iam_binding is authoritative for its role across the project.\n  On apply it removes any principal holding that role that the resource does not\n  list, including grants made elsewhere and Google-managed service agents, and two\n  stacks binding the same role overwrite each other on every apply.\nmessage: |\n  google_project_iam_binding manages a project role authoritatively.\nremediation: |\n  Use google_project_iam_member (for_each over the members) instead, so only the\n  listed principals are added and other holders of the role are left alone.\nresources:\n  google_project_iam_binding:\n    deprecated: true\n"
+    },
+    {
+      "first_seen": "2026-11-20",
+      "last_seen": "2026-11-20",
+      "rationale": "A domain: principal grants a role to every account in a Workspace/Cloud Identity domain. For roles/compute.osAdminLogin (root on every OS Login VM) and roles/compute.osLogin that is effectively fleet-wide shell access for the whole company. Existing checks cover allUsers/allAuthenticatedUsers and gmail users only.",
+      "status": "installed",
+      "yaml": "id: LOCAL_GCP_002\nname: Project-level OS Login roles must not be granted to a whole domain\nprinciple: identity-and-access\nseverity: HIGH\nrationale: |\n  A domain: member grants the role to every account in the domain. For\n  roles/compute.osAdminLogin and roles/compute.osLogin that means SSH (and for\n  osAdminLogin, sudo) on every OS Login instance in the project for the whole\n  organisation.\nmessage: |\n  roles/compute.osAdminLogin or roles/compute.osLogin is granted to a domain: principal.\nremediation: |\n  Grant OS Login roles to specific users, groups or service accounts instead of domain:.\nresources:\n  google_project_iam_member:\n    all:\n      - if_equals:\n          path: role\n          value: roles/compute.osAdminLogin\n          then:\n            path: member\n            not_matches: \"^domain:\"\n      - if_equals:\n          path: role\n          value: roles/compute.osLogin\n          then:\n            path: member\n            not_matches: \"^domain:\"\n"
     }
   ],
   "suggested_suppressions": []
